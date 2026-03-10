@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EV Optimiser - AI Route Planner & Charging Optimization</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #00d4aa;
+            --primary-dark: #00b894;
+            --secondary-color: #0984e3;
+            --danger-color: #d63031;
+            --warning-color: #fdcb6e;
+            --success-color: #00b894;
+            --dark-bg: #1a1a2e;
+            --card-bg: #16213e;
+            --sidebar-bg: #0f3460;
+            --text-primary: #ffffff;
+            --text-secondary: #a0aec0;
+            --border-color: #2d3748;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--sidebar-bg) 0%, var(--card-bg) 100%);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .logo h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 2rem;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .main-container {
+            display: flex;
+            margin-top: 70px;
+            height: calc(100vh - 70px);
+        }
+
+        .sidebar {
+            width: 380px;
+            background: var(--card-bg);
+            padding: 1.5rem;
+            overflow-y: auto;
+            border-right: 1px solid var(--border-color);
+        }
+
+        .section {
+            margin-bottom: 1.5rem;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 12px;
+            padding: 1.25rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .section-title {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 4px;
+            height: 16px;
+            background: var(--primary-color);
+            border-radius: 2px;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 0.75rem;
+            background: var(--dark-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.1);
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+            color: var(--dark-bg);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 212, 170, 0.4);
+        }
+
+        .btn-secondary {
+            background: var(--sidebar-bg);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-full {
+            width: 100%;
+        }
+
+        .battery-display {
+            background: var(--dark-bg);
+            border-radius: 10px;
+            padding: 1rem;
+            margin-top: 1rem;
+        }
+
+        .battery-level {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+
+        .battery-percentage {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        .battery-range {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .battery-bar {
+            height: 12px;
+            background: var(--border-color);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .battery-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--danger-color), var(--warning-color), var(--success-color));
+            border-radius: 6px;
+            transition: width 0.5s ease;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .route-results {
+            margin-top: 1rem;
+        }
+
+        .route-card {
+            background: var(--dark-bg);
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .route-distance {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        .route-time {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .charging-stops {
+            margin-top: 0.75rem;
+        }
+
+        .stop-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0.5rem;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+        }
+
+        .stop-icon {
+            width: 30px;
+            height: 30px;
+            background: var(--secondary-color);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        .stop-details {
+            flex: 1;
+        }
+
+        .stop-name {
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        .stop-info {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .alert {
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .alert-danger {
+            background: rgba(214, 48, 49, 0.2);
+            border: 1px solid var(--danger-color);
+            color: #ff7675;
+        }
+
+        .alert-warning {
+            background: rgba(253, 203, 110, 0.2);
+            border: 1px solid var(--warning-color);
+            color: var(--warning-color);
+        }
+
+        .alert-success {
+            background: rgba(0, 184, 148, 0.2);
+            border: 1px solid var(--success-color);
+            color: #55efc4;
+        }
+
+        .alert-info {
+            background: rgba(9, 132, 227, 0.2);
+            border: 1px solid var(--secondary-color);
+            color: #74b9ff;
+        }
+
+        .station-list {
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .station-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0.75rem;
+            background: var(--dark-bg);
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .station-item:hover {
+            background: var(--sidebar-bg);
+            transform: translateX(5px);
+        }
+
+        .station-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--secondary-color), var(--primary-color));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .station-info {
+            flex: 1;
+        }
+
+        .station-name {
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .station-details {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .station-status {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .status-available {
+            background: rgba(0, 184, 148, 0.2);
+            color: #55efc4;
+        }
+
+        .status-unavailable {
+            background: rgba(214, 48, 49, 0.2);
+            color: #ff7675;
+        }
+
+        .toggle-group {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .toggle-btn {
+            padding: 0.5rem 1rem;
+            background: var(--dark-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .toggle-btn.active {
+            background: var(--primary-color);
+            color: var(--dark-bg);
+            border-color: var(--primary-color);
+        }
+
+        .vehicle-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            background: var(--dark-bg);
+            border-radius: 10px;
+            margin-top: 1rem;
+        }
+
+        .vehicle-icon {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, var(--secondary-color), var(--primary-color));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .vehicle-details h4 {
+            font-size: 1rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .vehicle-details p {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border-color);
+            border-top-color: var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 0.75rem;
+            background: var(--dark-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn.active {
+            background: var(--primary-color);
+            color: var(--dark-bg);
+            border-color: var(--primary-color);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .leaflet-popup-content-wrapper {
+            background: var(--card-bg);
+            color: var(--text-primary);
+            border-radius: 10px;
+        }
+
+        .leaflet-popup-tip {
+            background: var(--card-bg);
+        }
+
+        .station-popup h4 {
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
+        }
+
+        .station-popup p {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin: 0.25rem 0;
+        }
+
+        @media (max-width: 768px) {
+            .main-container {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                height: auto;
+                max-height: 50vh;
+            }
+            .map-container {
+                height: 50vh;
+            }
+            .header-stats {
+                display: none;
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--dark-bg);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--primary-color);
+        }
+
+        .prediction-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+
+        .pred-stat {
+            background: var(--dark-bg);
+            padding: 0.75rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .pred-stat-value {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        .pred-stat-label {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .slider-container input[type="range"] {
+            flex: 1;
+            -webkit-appearance: none;
+            height: 8px;
+            background: var(--border-color);
+            border-radius: 4px;
+            outline: none;
+        }
+
+        .slider-container input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--primary-color);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .compatibility-badge {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            margin-right: 0.25rem;
+        }
+
+        .compatible {
+            background: rgba(0, 184, 148, 0.2);
+            color: #55efc4;
+        }
+
+        .not-compatible {
+            background: rgba(214, 48, 49, 0.2);
+            color: #ff7675;
+        }
+
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+
+        .feature-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem;
+            background: var(--dark-bg);
+            border-radius: 6px;
+            font-size: 0.8rem;
+        }
+
+        .feature-icon {
+            font-size: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo">
+            <div class="logo-icon">⚡</div>
+            <h1>EV Optimiser</h1>
+        </div>
+        <div class="header-stats">
+            <div class="stat-item">
+                <div class="stat-value" id="totalStations">12</div>
+                <div class="stat-label">Charging Stations</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="totalVehicles">8</div>
+                <div class="stat-label">EV Models</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="activeRoutes">0</div>
+                <div class="stat-label">Routes Planned</div>
+            </div>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <aside class="sidebar">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('route')">🚗 Route</button>
+                <button class="tab-btn" onclick="switchTab('stations')">⚡ Stations</button>
+                <button class="tab-btn" onclick="switchTab('vehicle')">🚙 Vehicle</button>
+            </div>
+
+            <!-- Route Planning Tab -->
+            <div class="tab-content active" id="route-tab">
+                <div class="section">
+                    <div class="section-title">Plan Your Trip</div>
+                    
+                    <div class="form-group">
+                        <label>Select Vehicle</label>
+                        <select id="vehicleSelect" onchange="updateBatteryDisplay()">
+                            <option value="">Choose your EV...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Current Battery (%)</label>
+                        <div class="slider-container">
+                            <input type="range" id="batterySlider" min="5" max="100" value="75" oninput="updateBatteryDisplay()">
+                        </div>
+                        <div class="battery-display">
+                            <div class="battery-level">
+                                <span class="battery-percentage" id="batteryPercent">75%</span>
+                                <span class="battery-range" id="batteryRange">322 km</span>
+                            </div>
+                            <div class="battery-bar">
+                                <div class="battery-fill" id="batteryFill" style="width: 75%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Start Location</label>
+                        <select id="startLocation">
+                            <option value="19.0760,72.8777">Mumbai</option>
+                            <option value="28.6139,77.2090">Delhi</option>
+                            <option value="12.9716,77.5946">Bangalore</option>
+                            <option value="13.0827,80.2707">Chennai</option>
+                            <option value="18.5204,73.8567">Pune</option>
+                            <option value="22.5726,88.3639">Kolkata</option>
+                            <option value="17.3850,78.4867">Hyderabad</option>
+                            <option value="23.0225,72.5714">Ahmedabad</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Destination</label>
+                        <select id="endLocation">
+                            <option value="12.9716,77.5946">Bangalore</option>
+                            <option value="19.0760,72.8777">Mumbai</option>
+                            <option value="28.6139,77.2090">Delhi</option>
+                            <option value="13.0827,80.2707">Chennai</option>
+                            <option value="18.5204,73.8567">Pune</option>
+                            <option value="22.5726,88.3639">Kolkata</option>
+                            <option value="17.3850,78.4867">Hyderabad</option>
+                            <option value="23.0225,72.5714">Ahmedabad</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Weather Conditions</label>
+                        <div class="toggle-group">
+                            <button class="toggle-btn active" data-weather="1.0" onclick="setWeather(this)">☀️ Normal</button>
+                            <button class="toggle-btn" data-weather="1.15" onclick="setWeather(this)">❄️ Cold</button>
+                            <button class="toggle-btn" data-weather="1.1" onclick="setWeather(this)">🔥 Hot</button>
+                            <button class="toggle-btn" data-weather="1.2" onclick="setWeather(this)">🌧️ Rain</button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Traffic Conditions</label>
+                        <div class="toggle-group">
+                            <button class="toggle-btn active" data-traffic="1.0" onclick="setTraffic(this)">🛣️ Light</button>
+                            <button class="toggle-btn" data-traffic="1.15" onclick="setTraffic(this)">🚗 Moderate</button>
+                            <button class="toggle-btn" data-traffic="1.3" onclick="setTraffic(this)">🚦 Heavy</button>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary btn-full" onclick="planRoute()">
+                        🔍 Find Optimal Route
+                    </button>
+                </div>
+
+                <div class="loading" id="routeLoading">
+                    <div class="spinner"></div>
+                    <p>Analyzing routes with AI...</p>
+                </div>
+
+                <div class="route-results" id="routeResults" style="display: none;">
+                    <div class="section">
+                        <div class="section-title">Route Details</div>
+                        
+                        <div class="alert" id="routeAlert"></div>
+
+                        <div class="route-card">
+                            <div class="route-distance" id="routeDistance">0 km</div>
+                            <div class="route-time" id="routeTime">Estimated time: 0 hours</div>
+                        </div>
+
+                        <div class="prediction-stats">
+                            <div class="pred-stat">
+                                <div class="pred-stat-value" id="predConsumption">0 kWh</div>
+                                <div class="pred-stat-label">Battery Required</div>
+                            </div>
+                            <div class="pred-stat">
+                                <div class="pred-stat-value" id="predRange">0 km</div>
+                                <div class="pred-stat-label">Current Range</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section" id="chargingStopsSection">
+                        <div class="section-title">Charging Stops</div>
+                        <div class="charging-stops" id="chargingStops"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stations Tab -->
+            <div class="tab-content" id="stations-tab">
+                <div class="section">
+                    <div class="section-title">Nearby Charging Stations</div>
+                    
+                    <div class="form-group">
+                        <label>Filter by Connector</label>
+                        <select id="connectorFilter" onchange="filterStations()">
+                            <option value="">All Types</option>
+                            <option value="CCS2">CCS2</option>
+                            <option value="Type2">Type2</option>
+                            <option value="Type1">Type1</option>
+                        </select>
+                    </div>
+
+                    <div class="station-list" id="stationList"></div>
+                </div>
+            </div>
+
+            <!-- Vehicle Tab -->
+            <div class="tab-content" id="vehicle-tab">
+                <div class="section">
+                    <div class="section-title">My Vehicle</div>
+                    
+                    <div class="form-group">
+                        <label>Select EV Model</label>
+                        <select id="vehicleModelSelect" onchange="updateVehicleInfo()">
+                            <option value="">Choose your EV...</option>
+                        </select>
+                    </div>
+
+                    <div class="vehicle-info" id="vehicleInfo" style="display: none;">
+                        <div class="vehicle-icon">🚗</div>
+                        <div class="vehicle-details">
+                            <h4 id="selectedVehicleName">Select a vehicle</h4>
+                            <p id="selectedVehicleDetails">Choose your EV to see details</p>
+                        </div>
+                    </div>
+
+                    <div id="vehicleStats" style="display: none;">
+                        <div class="prediction-stats">
+                            <div class="pred-stat">
+                                <div class="pred-stat-value" id="vehicleBattery">0 kWh</div>
+                                <div class="pred-stat-label">Battery Capacity</div>
+                            </div>
+                            <div class="pred-stat">
+                                <div class="pred-stat-value" id="vehicleRange">0 km</div>
+                                <div class="pred-stat-label">Max Range</div>
+                            </div>
+                            <div class="pred-stat">
+                                <div class="pred-stat-value" id="vehicleCharging">0 kW</div>
+                                <div class="pred-stat-label">Max Charging</div>
+                            </div>
+                            <div class="pred-stat">
+                                <div class="pred-stat-value" id="vehicleConnector">-</div>
+                                <div class="pred-stat-label">Connector</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group" style="margin-top: 1rem;">
+                        <label>Check Compatibility</label>
+                        <select id="compatibilityStation">
+                            <option value="">Select a station...</option>
+                        </select>
+                    </div>
+
+                    <button class="btn btn-primary btn-full" onclick="checkCompatibility()">
+                        ✅ Check Compatibility
+                    </button>
+
+                    <div id="compatibilityResult" style="margin-top: 1rem; display: none;">
+                        <div class="alert" id="compatibilityAlert"></div>
+                    </div>
+
+                    <button class="btn btn-secondary btn-full" style="margin-top: 1rem;" onclick="checkBatteryAlerts()">
+                        🔋 Check Battery Status
+                    </button>
+                </div>
+
+                <div class="section" id="alertsSection" style="display: none;">
+                    <div class="section-title">Battery Alerts</div>
+                    <div id="alertsList"></div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">Key Features</div>
+                    <div class="feature-grid">
+                        <div class="feature-item">
+                            <span class="feature-icon">🗺️</span>
+                            <span>Smart Navigation</span>
+                        </div>
+                        <div class="feature-item">
+                            <span class="feature-icon">📡</span>
+                            <span>Real-time Data</span>
+                        </div>
+                        <div class="feature-item">
+                            <span class="feature-icon">🤖</span>
+                            <span>Predictive AI</span>
+                        </div>
+                        <div class="feature-item">
+                            <span class="feature-icon">🔌</span>
+                            <span>Compatibility Check</span>
+                        </div>
+                        <div class="feature-item">
+                            <span class="feature-icon">🔔</span>
+                            <span>Battery Alerts</span>
+                        </div>
+                        <div class="feature-item">
+                            <span class="feature-icon">🗺️</span>
+                            <span>Dynamic Maps</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // ==================== DATA ====================
+        const evModels = [
+            { id: '1', brand: 'Tesla', model: 'Model 3', year: 2024, batteryCapacity: 82, connectorType: 'CCS2', efficiency: 0.85, maxChargingRate: 250, range: 430 },
+            { id: '2', brand: 'Tesla', model: 'Model Y', year: 2024, batteryCapacity: 75, connectorType: 'CCS2', efficiency: 0.82, maxChargingRate: 210, range: 390 },
+            { id: '3', brand: 'Tata', model: 'Nexon EV', year: 2024, batteryCapacity: 40.5, connectorType: 'CCS2', efficiency: 0.80, maxChargingRate: 50, range: 325 },
+            { id: '4', brand: 'MG', model: 'ZS EV', year: 2024, batteryCapacity: 50, connectorType: 'CCS2', efficiency: 0.78, maxChargingRate: 80, range: 330 },
+            { id: '5', brand: 'Hyundai', model: 'Ioniq 5', year: 2024, batteryCapacity: 72.6, connectorType: 'CCS2', efficiency: 0.83, maxChargingRate: 220, range: 481 },
+            { id: '6', brand: 'BYD', model: 'Atto 3', year: 2024, batteryCapacity: 60.48, connectorType: 'CCS2', efficiency: 0.81, maxChargingRate: 80, range: 420 },
+            { id: '7', brand: 'Ather', model: '450X', year: 2024, batteryCapacity: 3.7, connectorType: 'Type2', efficiency: 0.75, maxChargingRate: 7.2, range: 150 },
+            { id: '8', brand: 'Ola', model: 'S1 Pro', year: 2024, batteryCapacity: 4, connectorType: 'Type2', efficiency: 0.72, maxChargingRate: 8.5, range: 181 }
+        ];
+
+        const chargingStations = [
+            { id: 's1', name: 'Tesla Supercharger - Mumbai', latitude: 19.0760, longitude: 72.8777, connectorTypes: ['CCS2', 'Type2'], chargingRate: 250, available: true, slots: 8, pricePerKwh: 8.5, address: 'Bandra Kurla Complex, Mumbai', operator: 'Tesla' },
+            { id: 's2', name: 'Tata Power - Delhi', latitude: 28.6139, longitude: 77.2090, connectorTypes: ['CCS2', 'Type2'], chargingRate: 50, available: true, slots: 6, pricePerKwh: 7.0, address: 'Connaught Place, New Delhi', operator: 'Tata Power' },
+            { id: 's3', name: 'EVbee Charging Hub', latitude: 12.9716, longitude: 77.5946, connectorTypes: ['CCS2', 'Type2', 'Type1'], chargingRate: 60, available: true, slots: 10, pricePerKwh: 6.5, address: 'MG Road, Bangalore', operator: 'EVbee' },
+            { id: 's4', name: 'Fortum Charge', latitude: 13.0827, longitude: 80.2707, connectorTypes: ['CCS2', 'Type2'], chargingRate: 150, available: true, slots: 4, pricePerKwh: 7.5, address: 'T Nagar, Chennai', operator: 'Fortum' },
+            { id: 's5', name: 'Ather Grid - Pune', latitude: 18.5204, longitude: 73.8567, connectorTypes: ['CCS2', 'Type2'], chargingRate: 50, available: true, slots: 4, pricePerKwh: 7.0, address: 'Koregaon Park, Pune', operator: 'Ather' },
+            { id: 's6', name: 'Magenta ChargePoint', latitude: 19.2183, longitude: 72.9781, connectorTypes: ['CCS2', 'Type2', 'Type1'], chargingRate: 22, available: false, slots: 2, pricePerKwh: 6.0, address: 'Thane, Mumbai', operator: 'Magenta' },
+            { id: 's7', name: 'Reliance Charge', latitude: 22.5726, longitude: 88.3639, connectorTypes: ['CCS2', 'Type2'], chargingRate: 100, available: true, slots: 6, pricePerKwh: 7.2, address: 'Salt Lake, Kolkata', operator: 'Reliance' },
+            { id: 's8', name: 'BPCL ChargePoint', latitude: 17.3850, longitude: 78.4867, connectorTypes: ['CCS2', 'Type2', 'Type1'], chargingRate: 60, available: true, slots: 8, pricePerKwh: 6.8, address: 'Hi-tech City, Hyderabad', operator: 'BPCL' },
+            { id: 's9', name: 'IOCL Supercharge', latitude: 23.0225, longitude: 72.5714, connectorTypes: ['CCS2', 'Type2'], chargingRate: 150, available: true, slots: 6, pricePerKwh: 7.5, address: 'SG Highway, Ahmedabad', operator: 'IOCL' },
+            { id: 's10', name: 'Delhi EV Hub', latitude: 28.5355, longitude: 77.2100, connectorTypes: ['CCS2', 'Type2'], chargingRate: 30, available: true, slots: 4, pricePerKwh: 6.5, address: 'Dwarka, New Delhi', operator: 'Delhi Govt' },
+            { id: 's11', name: 'Mumbai Central EV Hub', latitude: 18.9537, longitude: 72.8040, connectorTypes: ['CCS2', 'Type2', 'Type1'], chargingRate: 100, available: true, slots: 12, pricePerKwh: 7.0, address: 'Marine Lines, Mumbai', operator: 'Maharashtra State' },
+            { id: 's12', name: 'Bangalore Tech Park Chargers', latitude: 12.9699, longitude: 77.7499, connectorTypes: ['CCS2', 'Type2'], chargingRate: 200, available: true, slots: 10, pricePerKwh: 8.0, address: 'Electronic City, Bangalore', operator: 'EESL' }
+        ];
+
+        // ==================== GLOBAL VARIABLES ====================
+        let map;
+        let markers = [];
+        let routePolyline = null;
+        let selectedWeather = 1.0;
+        let selectedTraffic = 1.0;
+        let currentVehicle = null;
+
+        // ==================== INITIALIZATION ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeMap();
+            populateVehicleSelects();
+            updateBatteryDisplay();
+            showStationsOnMap();
+        });
+
+        function initializeMap() {
+            map = L.map('map').setView([20.5937, 78.9629], 5);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+        }
+
+        // ==================== HELPER FUNCTIONS ====================
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        function predictBatteryConsumption(distance, vehicleModel, weatherFactor = 1.0, trafficFactor = 1.0) {
+            const ev = evModels.find(e => e.id === vehicleModel);
+            if (!ev) return { consumption: 0, remainingRange: 0 };
+            
+            const baseConsumption = distance / ev.efficiency;
+            const weatherAdjusted = baseConsumption * weatherFactor;
+            const trafficAdjusted = weatherAdjusted * trafficFactor;
+            
+            return {
+                consumption: Math.round(trafficAdjusted * 100) / 100,
+                remainingRange: Math.round((ev.batteryCapacity - trafficAdjusted) * ev.efficiency)
+            };
+        }
+
+        function findOptimalRoute(startLat, startLon, endLat, endLon, vehicleModelId) {
+            const ev = evModels.find(e => e.id === vehicleModelId);
+            if (!ev) return null;
+            
+            const maxRange = ev.range * 0.8;
+            const routeDistance = calculateDistance(startLat, startLon, endLat, endLon);
+            
+            const stationsOnRoute = chargingStations.filter(station => {
+                const distFromStart = calculateDistance(startLat, startLon, station.latitude, station.longitude);
+                const distFromEnd = calculateDistance(station.latitude, station.longitude, endLat, endLon);
+                return distFromStart + distFromEnd <= routeDistance * 1.5 && 
+                       station.connectorTypes.includes(ev.connectorType);
+            }).sort((a, b) => {
+                const distA = calculateDistance(startLat, startLon, a.latitude, a.longitude);
+                const distB = calculateDistance(startLat, startLon, b.latitude, b.longitude);
+                return distA - distB;
+            });
+            
+            const needsCharging = routeDistance > maxRange * 0.7;
+            const chargingStops = [];
+            
+            if (needsCharging && stationsOnRoute.length > 0) {
+                let currentLat = startLat;
+                let currentLon = startLon;
+                let remainingRange = maxRange;
+                
+                for (const station of stationsOnRoute) {
+                    const distToStation = calculateDistance(currentLat, currentLon, station.latitude, station.longitude);
+                    
+                    if (distToStation <= remainingRange && chargingStops.length < 3) {
+                        chargingStops.push({
+                            station: station,
+                            distanceFromStart: Math.round(calculateDistance(startLat, startLon, station.latitude, station.longitude)),
+                            chargingTime: Math.round((ev.batteryCapacity * 0.8 / station.chargingRate) * 60)
+                        });
+                        currentLat = station.latitude;
+                        currentLon = station.longitude;
+                        remainingRange = maxRange;
+                    }
+                }
+            }
+            
+            return {
+                totalDistance: Math.round(routeDistance * 10) / 10,
+                estimatedTime: Math.round((routeDistance / 80 + chargingStops.reduce((acc, s) => acc + s.chargingTime, 0) / 60) * 10) / 10,
+                chargingStops: chargingStops,
+                batteryRequired: Math.round((routeDistance / ev.efficiency) * 10) / 10,
+                vehicleRange: ev.range
+            };
+        }
+
+        // ==================== UI FUNCTIONS ====================
+        function populateVehicleSelects() {
+            const vehicleSelect = document.getElementById('vehicleSelect');
+            const vehicleModelSelect = document.getElementById('vehicleModelSelect');
+            const compatibilityStation = document.getElementById('compatibilityStation');
+            
+            evModels.forEach(ev => {
+                const option = `<option value="${ev.id}">${ev.brand} ${ev.model}</option>`;
+                vehicleSelect.innerHTML += option;
+                vehicleModelSelect.innerHTML += option;
+                compatibilityStation.innerHTML += option;
+            });
+
+            chargingStations.forEach(station => {
+                compatibilityStation.innerHTML += `<option value="${station.id}">${station.name}</option>`;
+            });
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+        }
+
+        function updateBatteryDisplay() {
+            const battery = parseInt(document.getElementById('batterySlider').value);
+            document.getElementById('batteryPercent').textContent = battery + '%';
+            document.getElementById('batteryFill').style.width = battery + '%';
+            
+            const vehicleId = document.getElementById('vehicleSelect').value;
+            if (vehicleId) {
+                const ev = evModels.find(e => e.id === vehicleId);
+                if (ev) {
+                    const range = Math.round((battery / 100) * ev.range);
+                    document.getElementById('batteryRange').textContent = range + ' km';
+                }
+            } else {
+                document.getElementById('batteryRange').textContent = Math.round((battery / 100) * 430) + ' km';
+            }
+        }
+
+        function setWeather(btn) {
+            document.querySelectorAll('[data-weather]').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedWeather = parseFloat(btn.dataset.weather);
+        }
+
+        function setTraffic(btn) {
+            document.querySelectorAll('[data-traffic]').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedTraffic = parseFloat(btn.dataset.traffic);
+        }
+
+        function updateVehicleInfo() {
+            const vehicleId = document.getElementById('vehicleModelSelect').value;
+            const vehicleInfo = document.getElementById('vehicleInfo');
+            const vehicleStats = document.getElementById('vehicleStats');
+            
+            if (!vehicleId) {
+                vehicleInfo.style.display = 'none';
+                vehicleStats.style.display = 'none';
+                return;
+            }
+
+            const ev = evModels.find(e => e.id === vehicleId);
+            if (ev) {
+                currentVehicle = ev;
+                vehicleInfo.style.display = 'flex';
+                vehicleStats.style.display = 'block';
+                document.getElementById('selectedVehicleName').textContent = ev.brand + ' ' + ev.model;
+                document.getElementById('selectedVehicleDetails').textContent = ev.year + ' • ' + ev.batteryCapacity + ' kWh';
+                document.getElementById('vehicleBattery').textContent = ev.batteryCapacity + ' kWh';
+                document.getElementById('vehicleRange').textContent = ev.range + ' km';
+                document.getElementById('vehicleCharging').textContent = ev.maxChargingRate + ' kW';
+                document.getElementById('vehicleConnector').textContent = ev.connectorType;
+            }
+        }
+
+        // ==================== MAP FUNCTIONS ====================
+        function showStationsOnMap(filterConnector = null) {
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+
+            const stationsToShow = filterConnector 
+                ? chargingStations.filter(s => s.connectorTypes.includes(filterConnector))
+                : chargingStations;
+
+            stationsToShow.forEach(station => {
+                const markerIcon = L.divIcon({
+                    html: `<div style="background: linear-gradient(135deg, #0984e3, #00d4aa); width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.3);">⚡</div>`,
+                    className: 'custom-marker',
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                });
+
+                const marker = L.marker([station.latitude, station.longitude], { icon: markerIcon })
+                    .addTo(map)
+                    .bindPopup(`
+                        <div class="station-popup">
+                            <h4>${station.name}</h4>
+                            <p>📍 ${station.address}</p>
+                            <p>🔌 ${station.connectorTypes.join(', ')}</p>
+                            <p>⚡ ${station.chargingRate} kW</p>
+                            <p>💰 ₹${station.pricePerKwh}/kWh</p>
+                            <p>${station.available ? '✅ Available' : '❌ Unavailable'}</p>
+                        </div>
+                    `);
+                
+                markers.push(marker);
+            });
+
+            if (markers.length > 0) {
+                const group = L.featureGroup(markers);
+                map.fitBounds(group.getBounds(), { padding: [50, 50] });
+            }
+        }
+
+        function renderStationList() {
+            const stationList = document.getElementById('stationList');
+            stationList.innerHTML = '';
+
+            chargingStations.forEach(station => {
+                const div = document.createElement('div');
+                div.className = 'station-item';
+                div.onclick = () => {
+                    map.setView([station.latitude, station.longitude], 15);
+                    markers.forEach(m => {
+                        if (m.getLatLng().lat === station.latitude && m.getLatLng().lng === station.longitude) {
+                            m.openPopup();
+                        }
+                    });
+                };
+                
+                div.innerHTML = `
+                    <div class="station-icon">⚡</div>
+                    <div class="station-info">
+                        <div class="station-name">${station.name}</div>
+                        <div class="station-details">${station.connectorTypes.join(', ')} • ${station.chargingRate} kW</div>
+                    </div>
+                    <span class="station-status ${station.available ? 'status-available' : 'status-unavailable'}">
+                        ${station.available ? 'Available' : 'Busy'}
+                    </span>
+                `;
+                stationList.appendChild(div);
+            });
+        }
+
+        function filterStations() {
+            const connector = document.getElementById('connectorFilter').value;
+            showStationsOnMap(connector || null);
+        }
+
+        // ==================== ROUTE PLANNING ====================
+        function planRoute() {
+            const vehicleId = document.getElementById('vehicleSelect').value;
+            const battery = parseInt(document.getElementById('batterySlider').value);
+            const startLoc = document.getElementById('startLocation').value.split(',');
+            const endLoc = document.getElementById('endLocation').value.split(',');
+
+            if (!vehicleId) {
+                alert('Please select a vehicle');
+                return;
+            }
+
+            document.getElementById('routeLoading').style.display = 'block';
+            document.getElementById('routeResults').style.display = 'none';
+
+            // Simulate AI processing delay
+            setTimeout(() => {
+                const route = findOptimalRoute(
+                    parseFloat(startLoc[0]),
+                    parseFloat(startLoc[1]),
+                    parseFloat(endLoc[0]),
+                    parseFloat(endLoc[1]),
+                    vehicleId
+                );
+
+                const prediction = predictBatteryConsumption(route.totalDistance, vehicleId, selectedWeather, selectedTraffic);
+                
+                const ev = evModels.find(e => e.id === vehicleId);
+                const currentRange = (battery / 100) * ev.range;
+                const canReach = currentRange >= route.totalDistance;
+
+                document.getElementById('routeLoading').style.display = 'none';
+                document.getElementById('routeResults').style.display = 'block';
+
+                document.getElementById('routeDistance').textContent = route.totalDistance + ' km';
+                document.getElementById('routeTime').textContent = 'Estimated time: ' + route.estimatedTime + ' hours';
+                document.getElementById('predConsumption').textContent = prediction.consumption + ' kWh';
+                document.getElementById('predRange').textContent = Math.round(currentRange) + ' km';
+
+                const alertEl = document.getElementById('routeAlert');
+                if (canReach) {
+                    alertEl.className = 'alert alert-success';
+                    alertEl.innerHTML = `✅ You have enough battery to reach the destination!`;
+                } else {
+                    alertEl.className = 'alert alert-warning';
+                    alertEl.innerHTML = `⚠️ Charging stops are required to complete this journey.`;
+                }
+
+                const stopsSection = document.getElementById('chargingStopsSection');
+                const stopsContainer = document.getElementById('chargingStops');
+                stopsContainer.innerHTML = '';
+
+                if (route.chargingStops && route.chargingStops.length > 0) {
+                    stopsSection.style.display = 'block';
+                    route.chargingStops.forEach((stop, index) => {
+                        const stopEl = document.createElement('div');
+                        stopEl.className = 'stop-item';
+                        stopEl.innerHTML = `
+                            <div class="stop-icon">${index + 1}</div>
+                            <div class="stop-details">
+                                <div class="stop-name">${stop.station.name}</div>
+                                <div class="stop-info">${stop.distanceFromStart} km from start • ${stop.chargingTime} min charge</div>
+                            </div>
+                        `;
+                        stopsContainer.appendChild(stopEl);
+                    });
+                } else {
+                    stopsSection.style.display = 'none';
+                }
+
+                drawRoute(
+                    [parseFloat(startLoc[0]), parseFloat(startLoc[1])],
+                    [parseFloat(endLoc[0]), parseFloat(endLoc[1])],
+                    route.chargingStops
+                );
+
+                const routesCount = parseInt(document.getElementById('activeRoutes').textContent);
+                document.getElementById('activeRoutes').textContent = routesCount + 1;
+            }, 1000);
+        }
+
+        function drawRoute(start, end, chargingStops) {
+            if (routePolyline) {
+                map.removeLayer(routePolyline);
+            }
+
+            const points = [start];
+            
+            if (chargingStops && chargingStops.length > 0) {
+                chargingStops.forEach(stop => {
+                    points.push([stop.station.latitude, stop.station.longitude]);
+                });
+            }
+            
+            points.push(end);
+
+            routePolyline = L.polyline(points, {
+                color: '#00d4aa',
+                weight: 4,
+                opacity: 0.8,
+                dashArray: '10, 10'
+            }).addTo(map);
+
+            const startMarker = L.marker(start).addTo(map).bindPopup('📍 Start');
+            const endMarker = L.marker(end).addTo(map).bindPopup('🏁 Destination');
+            
+            markers.push(startMarker, endMarker);
+
+            map.fitBounds(routePolyline.getBounds(), { padding: [50, 50] });
+        }
+
+        // ==================== COMPATIBILITY CHECK ====================
+        function checkCompatibility() {
+            const vehicleId = document.getElementById('vehicleModelSelect').value;
+            const stationId = document.getElementById('compatibilityStation').value;
+            const resultDiv = document.getElementById('compatibilityResult');
+            const alertDiv = document.getElementById('compatibilityAlert');
+
+            if (!vehicleId || !stationId) {
+                alert('Please select a vehicle and station');
+                return;
+            }
+
+            const ev = evModels.find(e => e.id === vehicleId);
+            const station = chargingStations.find(s => s.id === stationId);
+
+            if (!ev || !station) {
+                alert('Invalid vehicle or station');
+                return;
+            }
+
+            const isCompatible = station.connectorTypes.includes(ev.connectorType);
+            const canCharge = station.available && station.slots > 0;
+            const compatible = isCompatible && canCharge;
+            const maxChargingRate = Math.min(ev.maxChargingRate, station.chargingRate);
+
+            resultDiv.style.display = 'block';
+
+            if (compatible) {
+                alertDiv.className = 'alert alert-success';
+                alertDiv.innerHTML = `
+                    <div>
+                        <strong>✅ Compatible!</strong><br>
+                        Connector matches: ${ev.connectorType}<br>
+                        Max charging rate: ${maxChargingRate} kW<br>
+                        Station available: Yes
+                    </div>
+                `;
+            } else {
+                alertDiv.className = 'alert alert-danger';
+                let reason = !isCompatible ? 'Connector type mismatch' : 'Station unavailable';
+                alertDiv.innerHTML = `
+                    <div>
+                        <strong>❌ Not Compatible</strong><br>
+                        Reason: ${reason}<br>
+                        Your vehicle needs: ${ev.connectorType}<br>
+                        Station supports: ${station.connectorTypes.join(', ')}
+                    </div>
+                `;
+            }
+        }
+
+        // ==================== BATTERY ALERTS ====================
+        function checkBatteryAlerts() {
+            const vehicleId = document.getElementById('vehicleModelSelect').value;
+            const battery = parseInt(document.getElementById('batterySlider').value);
+
+            if (!vehicleId) {
+                alert('Please select a vehicle');
+                return;
+            }
+
+            const ev = evModels.find(e => e.id === vehicleId);
+            const currentRange = (battery / 100) * ev.range;
+            
+            const alertsSection = document.getElementById('alertsSection');
+            const alertsList = document.getElementById('alertsList');
+            alertsList.innerHTML = '';
+
+            const alerts = [];
+
+            if (battery < 10) {
+                alerts.push({
+                    type: 'critical',
+                    level: 'danger',
+                    message: 'CRITICAL: Battery critically low!'
+                });
+            } else if (battery < 20) {
+                alerts.push({
+                    type: 'warning',
+                    level: 'warning',
+                    message: 'WARNING: Low battery. Consider charging soon.'
+                });
+            } else if (battery < 30) {
+                alerts.push({
+                    type: 'info',
+                    level: 'info',
+                    message: 'Battery at ' + battery + '%. Monitor range closely.'
+                });
+            }
+
+            // Find nearest stations if low battery
+            if (battery < 30) {
+                const nearbyStations = chargingStations
+                    .filter(s => s.connectorTypes.includes(ev.connectorType) && s.available)
+                    .map(s => ({
+                        ...s,
+                        distance: calculateDistance(19.0760, 72.8777, s.latitude, s.longitude)
+                    }))
+                    .sort((a, b) => a.distance - b.distance)
+                    .slice(0, 3);
+
+                if (nearbyStations.length > 0) {
+                    alerts.push({
+                        type: 'nearby',
+                        level: 'info',
+                        message: 'Nearby charging stations:',
+                        stations: nearbyStations
+                    });
+                }
+            }
+
+            if (alerts.length > 0) {
+                alertsSection.style.display = 'block';
+                
+                alerts.forEach(alert => {
+                    const alertEl = document.createElement('div');
+                    alertEl.className = `alert alert-${alert.level}`;
+                    alertEl.innerHTML = `
+                        <span style="font-size: 1.2rem;">${alert.type === 'critical' ? '🚨' : alert.type === 'warning' ? '⚠️' : 'ℹ️'}</span>
+                        <div>
+                            <strong>${alert.message}</strong>
+                            ${alert.stations ? '<br><small>' + alert.stations.map(s => s.name + ' (' + Math.round(s.distance) + ' km)').join(', ') + '</small>' : ''}
+                        </div>
+                    `;
+                    alertsList.appendChild(alertEl);
+                });
+            } else {
+                alertsSection.style.display = 'none';
+            }
+        }
+
+        // Initialize station list on load
+        renderStationList();
+    </script>
+</body>
+</html>
+
